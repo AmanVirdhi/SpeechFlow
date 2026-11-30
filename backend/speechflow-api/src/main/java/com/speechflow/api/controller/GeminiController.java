@@ -11,6 +11,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/gemini")
+@CrossOrigin(origins = "http://localhost:5173")
 public class GeminiController {
 
     private final GeminiTokenService geminiTokenService;
@@ -20,10 +21,13 @@ public class GeminiController {
     }
 
     @PostMapping("/token")
-    public ResponseEntity<Map<String, Object>> generateToken() {
+    public ResponseEntity<Map<String, Object>> generateToken(
+            @RequestBody Map<String, String> request) {
+
+        String language = request.getOrDefault("language", "Hinglish");
 
         Map<String, Object> response =
-                geminiTokenService.generateToken();
+                geminiTokenService.generateToken(language);
 
         Map<String, Object> result = new LinkedHashMap<>();
 

@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+// import java.util.List;
 import java.util.Map;
 
 @Service
@@ -31,45 +32,48 @@ public class GeminiTokenService {
                 .build();
     }
 
-    public Map<String, Object> generateToken() {
+   
 
-        Instant now = Instant.now();
+public Map<String, Object> generateToken(String language) {
 
-        Map<String, Object> requestBody = Map.of(
-                "uses", 1,
-                "expireTime",
-                now.plus(30, ChronoUnit.MINUTES).toString(),
-                "newSessionExpireTime",
-                now.plus(1, ChronoUnit.MINUTES).toString()
-        );
+    Instant now = Instant.now();
 
-        try {
+    Map<String, Object> requestBody = Map.of(
+            "uses", 1,
+            "expireTime",
+            now.plus(30, ChronoUnit.MINUTES).toString(),
+            "newSessionExpireTime",
+            now.plus(1, ChronoUnit.MINUTES).toString()
+    );
 
-            Map<String, Object> response =
-                    restClient.post()
-                            .uri("/v1alpha/auth_tokens")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .body(requestBody)
-                            .retrieve()
-                            .body(new ParameterizedTypeReference<
-                                    Map<String, Object>>() {});
+    try {
 
-            if (response == null || response.get("name") == null) {
-                throw new IllegalStateException(
-                        "Gemini returned an empty token response");
-            }
+        Map<String, Object> response =
+                restClient.post()
+                        .uri("/v1alpha/auth_tokens")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(requestBody)
+                        .retrieve()
+                        .body(new ParameterizedTypeReference<
+                                Map<String, Object>>() {});
 
-            log.info("Gemini ephemeral token generated successfully");
-
-            return response;
-
-        } catch (RestClientResponseException ex) {
-
-            log.error("Gemini API Error: Status={}, Response={}",
-                    ex.getStatusCode(),
-                    ex.getResponseBodyAsString());
-
-            throw ex;
+        if (response == null || response.get("name") == null) {
+            throw new IllegalStateException(
+                    "Gemini returned an empty token response");
         }
+
+        log.info("Gemini token generated successfully for language: {}",
+                language);
+
+        return response;
+
+    } catch (RestClientResponseException ex) {
+
+        log.error("Gemini API Error: Status={}, Response={}",
+                ex.getStatusCode(),
+                ex.getResponseBodyAsString());
+
+        throw ex;
     }
+}
 }
