@@ -3,6 +3,7 @@ package com.speechflow.api.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "transcriptions")
@@ -20,6 +21,10 @@ public class Transcription {
 
     @Column(length = 50)
     private String language;
+
+    @JsonIgnore
+    @Column(name = "owner_hash", length = 64)
+    private String ownerHash;
 
     private Integer duration;
 
@@ -84,5 +89,9 @@ public class Transcription {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public void setOwnerHash(String ownerHash) {
+    this.ownerHash = ownerHash;
     }
 }

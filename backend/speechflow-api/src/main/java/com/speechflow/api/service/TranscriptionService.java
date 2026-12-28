@@ -1,4 +1,3 @@
-
 package com.speechflow.api.service;
 
 import com.speechflow.api.entity.Transcription;
@@ -10,6 +9,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.HexFormat;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 
 @Service
 @Transactional
@@ -17,59 +20,60 @@ public class TranscriptionService {
 
     private final TranscriptionRepository transcriptionRepository;
 
-    // Constructor Injection
     public TranscriptionService(
             TranscriptionRepository transcriptionRepository) {
 
         this.transcriptionRepository = transcriptionRepository;
     }
 
-    // CREATE
+    // CREATE - Save transcription
     public Transcription createTranscription(
-            Transcription transcription) {
+            Transcription transcription, String historyKey) {
 
-        return transcriptionRepository.save(transcription);
+        Transcription record = new Transcription();
+
+        record.setTitle(transcription.getTitle());
+        record.setContent(transcription.getContent());
+        record.setLanguage(transcription.getLanguage());
+        record.setDuration(transcription.getDuration());
+        record.setOwnerHash(hashKey(historyKey));
+
+        return transcriptionRepository.save(record);
     }
 
-    // READ ALL
+    // READ - Get browser-specific history
     @Transactional(readOnly = true)
-    public List<Transcription> getAllTranscriptions() {
+    public List<Transcription> getTranscriptionHistory(
+            String historyKey) {
 
-        return transcriptionRepository.findAll();
-    }
-
-    // READ BY ID
-    @Transactional(readOnly = true)
-    public Transcription getTranscriptionById(Long id) {
-
-        return transcriptionRepository.findById(id)
-                .orElseThrow(() ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Transcription not found with id: " + id
-                    )
+        return transcriptionRepository
+                .findByOwnerHashOrderByCreatedAtDesc(
+                        hashKey(historyKey)
                 );
     }
 
-    // UPDATE
-    public Transcription updateTranscription(
-            Long id, Transcription updatedData) {
+    // Generate SHA-256 hash
+    private String hashKey(String historyKey) {
 
-        Transcription existing = getTranscriptionById(id);
+        if (historyKey == null ||
+                !historyKey.matches("[a-f0-9]{64}")) {
 
-        existing.setTitle(updatedData.getTitle());
-        existing.setContent(updatedData.getContent());
-        existing.setLanguage(updatedData.getLanguage());
-        existing.setDuration(updatedData.getDuration());
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid history key"
+            );
+        }
 
-        return transcriptionRepository.save(existing);
-    }
+        try {
+            byte[] hash = MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(historyKey.getBytes(
+                            StandardCharsets.UTF_8));
 
-    // DELETE
-    public void deleteTranscription(Long id) {
+            return HexFormat.of().formatHex(hash);
 
-        Transcription existing = getTranscriptionById(id);
-
-        transcriptionRepository.delete(existing);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }
