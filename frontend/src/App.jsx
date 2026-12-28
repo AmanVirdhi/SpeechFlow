@@ -9,6 +9,22 @@ const BACKEND_URL = import.meta.env.PROD
   ? "https://speechflow-api-t7lr.onrender.com"
   : "http://localhost:8080";
 
+  function getHistoryKey() {
+  let key = localStorage.getItem("speechflow_history_key");
+
+  if (!key) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+
+    key = Array.from(bytes)
+      .map(byte => byte.toString(16).padStart(2, "0"))
+      .join("");
+
+    localStorage.setItem("speechflow_history_key", key);
+  }
+
+  return key;
+}
+
 function downsampleAudio(input, inputRate, outputRate = 16000) {
   if (inputRate === outputRate) {
     return input;
@@ -64,6 +80,9 @@ function App() {
   const [isRecording, setIsRecording] = useState(false);
   const [message, setMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
 
   const sessionRef = useRef(null);
   const streamRef = useRef(null);
@@ -333,6 +352,33 @@ function App() {
     }
   };
 
+  const loadHistory = async () => {
+  try {
+    setIsHistoryLoading(true);
+    setHistoryError("");
+
+    const response = await axios.get(
+      `${BACKEND_URL}/api/transcriptions`,
+      {
+        headers: {
+          "X-History-Key": getHistoryKey()
+        }
+      }
+    );
+
+    setHistory(response.data);
+
+  } catch {
+    setHistoryError("Unable to load transcription history.");
+  } finally {
+    setIsHistoryLoading(false);
+  }
+};
+
+useEffect(() => {
+  loadHistory();
+}, []);
+
   // SAVE TRANSCRIPTION TO POSTGRESQL
   const saveTranscription = async () => {
     if (!transcription.trim()) {
@@ -361,8 +407,15 @@ function App() {
 
       await axios.post(
         `${BACKEND_URL}/api/transcriptions`,
-        payload
+        payload,
+        {
+          headers: {
+            "X-History-Key": getHistoryKey()
+          }
+        }
       );
+
+      await loadHistory();
 
       alert("Transcription saved successfully!");
 
@@ -501,6 +554,57 @@ function App() {
         </div>
 
       </main>
+      <section className="history-section">
+
+  <h2>Transcription History</h2>
+
+  {isHistoryLoading && <p>Loading history...</p>}
+
+  {historyError && (
+    <p>{historyError}</p>
+  )}
+
+  {!isHistoryLoading &&
+    !historyError &&
+    history.length === 0 && (
+      <p>No saved transcriptions yet.</p>
+    )}
+
+  {history.map((item) => (
+    <div className="history-card" key={item.id}>
+
+      <h3>{item.title}</h3>
+
+      <div className="history-meta">
+        <span>{item.language}</span>
+
+        <span>
+          {item.createdAt?.replace("T", " ").slice(0, 16)}
+        </span>
+      </div>
+
+      <p className="history-content">
+        {item.content}
+      </p>
+
+      <button
+        className="copy-btn"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(item.content);
+            alert("Transcription copied!");
+          } catch {
+            alert("Unable to copy transcription.");
+          }
+        }}
+      >
+        Copy Text
+      </button>
+
+    </div>
+  ))}
+
+</section>
     </div>
   );
 }
