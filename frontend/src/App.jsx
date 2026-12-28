@@ -5,7 +5,9 @@ import { GoogleGenAI } from "@google/genai";
 import "./App.css";
 
 const MODEL = "gemini-3.5-transcribe-live";
-const BACKEND_URL = "http://localhost:8080";
+const BACKEND_URL = import.meta.env.PROD
+  ? "https://speechflow-api-t7lr.onrender.com"
+  : "http://localhost:8080";
 
 function downsampleAudio(input, inputRate, outputRate = 16000) {
   if (inputRate === outputRate) {
