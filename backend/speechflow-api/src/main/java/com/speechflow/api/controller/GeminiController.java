@@ -11,7 +11,10 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/gemini")
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = {
+    "http://localhost:5173",
+    "https://amanvirdhi.github.io"
+})
 public class GeminiController {
 
     private final GeminiTokenService geminiTokenService;
